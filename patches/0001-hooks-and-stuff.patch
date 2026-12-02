@@ -1,0 +1,253 @@
+From 600bc06d5f2360c95f381399d9e7bb6294198e6f Mon Sep 17 00:00:00 2001
+From: Ivan <82306640+ivymerfe@users.noreply.github.com>
+Date: Wed, 2 Dec 2026 13:22:12 +0700
+Subject: [PATCH 1/2] hooks and stuff
+
+---
+ src/backend/catalog/namespace.c |  4 +++
+ src/backend/commands/prepare.c  | 22 +++++++++++------
+ src/backend/tcop/postgres.c     | 43 +++++++++++++++++++++++++++++++++
+ src/include/catalog/namespace.h |  1 +
+ src/include/commands/prepare.h  |  2 ++
+ src/include/tcop/tcopprot.h     | 34 ++++++++++++++++++++++++++
+ 6 files changed, 98 insertions(+), 8 deletions(-)
+
+diff --git a/src/backend/catalog/namespace.c b/src/backend/catalog/namespace.c
+index cc695f8..115af31 100644
+--- a/src/backend/catalog/namespace.c
++++ b/src/backend/catalog/namespace.c
+@@ -3797,6 +3797,10 @@ GetTempToastNamespace(void)
+ 	return myTempToastNamespace;
+ }
+ 
++bool HasTempNamespace(void) {
++	return OidIsValid(myTempNamespace);
++}
++
+ 
+ /*
+  * GetTempNamespaceState - fetch status of session's temporary namespace
+diff --git a/src/backend/commands/prepare.c b/src/backend/commands/prepare.c
+index 1ddf602..a7d7c17 100644
+--- a/src/backend/commands/prepare.c
++++ b/src/backend/commands/prepare.c
+@@ -52,6 +52,20 @@ static ParamListInfo EvaluateParams(ParseState *pstate,
+ 									EState *estate);
+ static Datum build_regtype_array(Oid *param_types, int num_params);
+ 
++void
++ForEachPreparedStatement(void (*cb)(PreparedStatement *, void *), void *arg)
++{
++	HASH_SEQ_STATUS seq;
++	PreparedStatement *ps;
++
++	if (!prepared_queries)
++		return;
++
++	hash_seq_init(&seq, prepared_queries);
++	while ((ps = hash_seq_search(&seq)) != NULL)
++		cb(ps, arg);
++}
++
+ /*
+  * Implements the 'PREPARE' utility statement.
+  */
+@@ -651,14 +665,6 @@ ExplainExecuteQuery(ExecuteStmt *execstmt, IntoClause *into, ExplainState *es,
+ 
+ 	plan_list = cplan->stmt_list;
+ 
+-	/* CREATE TABLE AS EXECUTE needs a single SELECT, as in ExecuteQuery() */
+-	if (into &&
+-		(list_length(plan_list) != 1 ||
+-		 linitial_node(PlannedStmt, plan_list)->commandType != CMD_SELECT))
+-		ereport(ERROR,
+-				(errcode(ERRCODE_WRONG_OBJECT_TYPE),
+-				 errmsg("prepared statement is not a SELECT")));
+-
+ 	/* Explain each query */
+ 	foreach(p, plan_list)
+ 	{
+diff --git a/src/backend/tcop/postgres.c b/src/backend/tcop/postgres.c
+index 1bd1dbf..a10887d 100644
+--- a/src/backend/tcop/postgres.c
++++ b/src/backend/tcop/postgres.c
+@@ -82,6 +82,14 @@
+ #include "utils/timestamp.h"
+ #include "utils/varlena.h"
+ 
++simple_query_hook_type simple_query_hook = NULL;
++parse_command_hook_type parse_command_hook = NULL;
++bind_command_hook_type bind_command_hook = NULL;
++execute_command_hook_type execute_command_hook = NULL;
++sync_command_hook_type sync_command_hook = NULL;
++close_command_hook_type close_command_hook = NULL;
++after_command_hook_type after_command_hook = NULL;
++
+ /* ----------------
+  *		global variables
+  * ----------------
+@@ -150,6 +158,13 @@ static bool ignore_till_sync = false;
+  */
+ static CachedPlanSource *unnamed_stmt_psrc = NULL;
+ 
++CachedPlanSource *
++GetUnnamedStatementSource(void)
++{
++	return unnamed_stmt_psrc;
++}
++
++
+ /* assorted command-line switches */
+ static const char *userDoption = NULL;	/* -D switch */
+ static bool EchoQuery = false;	/* -E switch */
+@@ -1045,6 +1060,10 @@ exec_simple_query(const char *query_string)
+ 	 */
+ 	start_xact_command();
+ 
++	if (simple_query_hook != NULL) {
++		simple_query_hook(query_string);
++	}
++
+ 	/*
+ 	 * Zap any pre-existing unnamed statement.  (While not strictly necessary,
+ 	 * it seems best to define simple-Query mode as if it used the unnamed
+@@ -1426,6 +1445,10 @@ exec_parse_message(const char *query_string,	/* string to execute */
+ 	 * necessary.
+ 	 */
+ 	start_xact_command();
++	
++	if (parse_command_hook != NULL) {
++		parse_command_hook(query_string, stmt_name, paramTypes, numParams);
++	}
+ 
+ 	/*
+ 	 * Switch to appropriate context for constructing parsetrees.
+@@ -2012,6 +2035,11 @@ exec_bind_message(StringInfo input_message)
+ 
+ 	pq_getmsgend(input_message);
+ 
++	if (bind_command_hook != NULL) {
++		bind_command_hook(portal_name, stmt_name, numPFormats, pformats,
++								numRFormats, rformats, numParams, params);
++	}
++
+ 	/*
+ 	 * Obtain a plan from the CachedPlanSource.  Any cruft from (re)planning
+ 	 * will be generated in MessageContext.  The plan refcount will be
+@@ -2220,6 +2248,10 @@ exec_execute_message(const char *portal_name, long max_rows)
+ 	 */
+ 	start_xact_command();
+ 
++	if (execute_command_hook != NULL) {
++		execute_command_hook(portal_name, max_rows);
++	}
++
+ 	/*
+ 	 * If we re-issue an Execute protocol request against an existing portal,
+ 	 * then we are only fetching more rows rather than completely re-executing
+@@ -4890,6 +4922,10 @@ PostgresMain(const char *dbname, const char *username)
+ 					close_target = pq_getmsgstring(&input_message);
+ 					pq_getmsgend(&input_message);
+ 
++					if (close_command_hook != NULL) {
++						close_command_hook(close_type, close_target);
++					}
++
+ 					switch (close_type)
+ 					{
+ 						case 'S':
+@@ -4968,6 +5004,10 @@ PostgresMain(const char *dbname, const char *username)
+ 			case PqMsg_Sync:
+ 				pq_getmsgend(&input_message);
+ 
++				if (sync_command_hook != NULL) {
++					sync_command_hook();
++				}
++
+ 				/*
+ 				 * If pipelining was used, we may be in an implicit
+ 				 * transaction block. Close it before calling
+@@ -5026,6 +5066,9 @@ PostgresMain(const char *dbname, const char *username)
+ 						 errmsg("invalid frontend message type %d",
+ 								firstchar)));
+ 		}
++		if (after_command_hook != NULL) {
++			after_command_hook(firstchar);
++		}
+ 	}							/* end of input-reading loop */
+ }
+ 
+diff --git a/src/include/catalog/namespace.h b/src/include/catalog/namespace.h
+index 8c7ccc6..62d7465 100644
+--- a/src/include/catalog/namespace.h
++++ b/src/include/catalog/namespace.h
+@@ -159,6 +159,7 @@ extern bool isOtherTempNamespace(Oid namespaceId);
+ extern TempNamespaceStatus checkTempNamespaceStatus(Oid namespaceId);
+ extern ProcNumber GetTempNamespaceProcNumber(Oid namespaceId);
+ extern Oid	GetTempToastNamespace(void);
++extern bool HasTempNamespace(void);
+ extern void GetTempNamespaceState(Oid *tempNamespaceId,
+ 								  Oid *tempToastNamespaceId);
+ extern void SetTempNamespaceState(Oid tempNamespaceId,
+diff --git a/src/include/commands/prepare.h b/src/include/commands/prepare.h
+index 08daac8..1051320 100644
+--- a/src/include/commands/prepare.h
++++ b/src/include/commands/prepare.h
+@@ -35,6 +35,8 @@ typedef struct
+ } PreparedStatement;
+ 
+ 
++extern void ForEachPreparedStatement(void (*cb)(PreparedStatement *, void *), void *arg);
++
+ /* Utility statements PREPARE, EXECUTE, DEALLOCATE, EXPLAIN EXECUTE */
+ extern void PrepareQuery(ParseState *pstate, PrepareStmt *stmt,
+ 						 int stmt_location, int stmt_len);
+diff --git a/src/include/tcop/tcopprot.h b/src/include/tcop/tcopprot.h
+index a83cc4f..fe99201 100644
+--- a/src/include/tcop/tcopprot.h
++++ b/src/include/tcop/tcopprot.h
+@@ -19,7 +19,41 @@
+ #include "storage/procsignal.h"
+ #include "utils/guc.h"
+ #include "utils/queryenvironment.h"
++#include "utils/plancache.h"
+ 
++typedef void (*simple_query_hook_type)(const char *query_string);
++extern PGDLLIMPORT simple_query_hook_type simple_query_hook;
++
++typedef void (*parse_command_hook_type)(
++    const char *query_string, /* string to execute */
++    const char *stmt_name,    /* name for prepared stmt */
++    Oid *paramTypes,          /* parameter types */
++    int numParams);
++extern PGDLLIMPORT parse_command_hook_type parse_command_hook;
++
++typedef void (*bind_command_hook_type)(const char *portal_name,
++                                            const char *stmt_name,
++                                            int numPFormats, int16 *pformats,
++                                            int numRFormats, int16 *rformats,
++                                            int numParams,
++                                            ParamListInfo params);
++extern PGDLLIMPORT bind_command_hook_type bind_command_hook;
++
++typedef void (*execute_command_hook_type)(const char *portal_name,
++                                               long max_rows);
++extern PGDLLIMPORT execute_command_hook_type execute_command_hook;
++
++typedef void (*sync_command_hook_type)(void);
++extern PGDLLIMPORT sync_command_hook_type sync_command_hook;
++
++typedef void (*close_command_hook_type)(int close_type,
++                                       const char *close_target);
++extern PGDLLIMPORT close_command_hook_type close_command_hook;
++
++typedef void (*after_command_hook_type)(int command);
++extern PGDLLIMPORT after_command_hook_type after_command_hook;
++
++extern CachedPlanSource *GetUnnamedStatementSource(void);
+ 
+ extern PGDLLIMPORT CommandDest whereToSendOutput;
+ extern PGDLLIMPORT const char *debug_query_string;
+-- 
+2.54.0 (Apple Git-157)
+

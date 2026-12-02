@@ -1,0 +1,98 @@
+From bd942ec6d1d9d666e18914dea565e47d38dddbd0 Mon Sep 17 00:00:00 2001
+From: Ivan <82306640+ivymerfe@users.noreply.github.com>
+Date: Wed, 2 Dec 2026 17:23:22 +0700
+Subject: [PATCH 2/2] timestamp spoofing
+
+---
+ src/backend/utils/adt/timestamp.c | 25 +++++++++++++++++++------
+ src/include/utils/timestamp.h     | 11 +++++++++++
+ 2 files changed, 30 insertions(+), 6 deletions(-)
+
+diff --git a/src/backend/utils/adt/timestamp.c b/src/backend/utils/adt/timestamp.c
+index 491b01e..2b58c2d 100644
+--- a/src/backend/utils/adt/timestamp.c
++++ b/src/backend/utils/adt/timestamp.c
+@@ -1605,22 +1605,35 @@ EncodeSpecialInterval(const Interval *interval, char *str)
+ 		elog(ERROR, "invalid argument for EncodeSpecialInterval");
+ }
+ 
++timestamp_func_hook_type timestamp_func_hook = NULL;
++
++static inline TimestampTz
++timestamp_func_result(TimestampFuncKind kind, TimestampTz value)
++{
++	if (timestamp_func_hook)
++		return timestamp_func_hook(kind, value);
++	return value;
++}
++
+ Datum
+ now(PG_FUNCTION_ARGS)
+ {
+-	PG_RETURN_TIMESTAMPTZ(GetCurrentTransactionStartTimestamp());
++	PG_RETURN_TIMESTAMPTZ(timestamp_func_result(TS_FUNC_TX,
++				GetCurrentTransactionStartTimestamp()));
+ }
+ 
+ Datum
+ statement_timestamp(PG_FUNCTION_ARGS)
+ {
+-	PG_RETURN_TIMESTAMPTZ(GetCurrentStatementStartTimestamp());
++	PG_RETURN_TIMESTAMPTZ(timestamp_func_result(TS_FUNC_STATEMENT,
++				GetCurrentStatementStartTimestamp()));
+ }
+ 
+ Datum
+ clock_timestamp(PG_FUNCTION_ARGS)
+ {
+-	PG_RETURN_TIMESTAMPTZ(GetCurrentTimestamp());
++	PG_RETURN_TIMESTAMPTZ(timestamp_func_result(TS_FUNC_CLOCK,
++				GetCurrentTimestamp()));
+ }
+ 
+ Datum
+@@ -1664,7 +1677,7 @@ GetSQLCurrentTimestamp(int32 typmod)
+ {
+ 	TimestampTz ts;
+ 
+-	ts = GetCurrentTransactionStartTimestamp();
++	ts = timestamp_func_result(TS_FUNC_TX, GetCurrentTransactionStartTimestamp());
+ 	if (typmod >= 0)
+ 		AdjustTimestampForTypmod(&ts, typmod, NULL);
+ 	return ts;
+@@ -1677,8 +1690,8 @@ Timestamp
+ GetSQLLocalTimestamp(int32 typmod)
+ {
+ 	Timestamp	ts;
+-
+-	ts = timestamptz2timestamp(GetCurrentTransactionStartTimestamp());
++	ts = timestamp_func_result(TS_FUNC_TX, GetCurrentTransactionStartTimestamp());
++	ts = timestamptz2timestamp(ts);
+ 	if (typmod >= 0)
+ 		AdjustTimestampForTypmod(&ts, typmod, NULL);
+ 	return ts;
+diff --git a/src/include/utils/timestamp.h b/src/include/utils/timestamp.h
+index 8c20585..3307413 100644
+--- a/src/include/utils/timestamp.h
++++ b/src/include/utils/timestamp.h
+@@ -17,6 +17,17 @@
+ #include "fmgr.h"
+ #include "pgtime.h"
+ 
++typedef enum TimestampFuncKind
++{
++	TS_FUNC_TX,
++	TS_FUNC_STATEMENT,
++	TS_FUNC_CLOCK
++} TimestampFuncKind;
++
++typedef TimestampTz (*timestamp_func_hook_type) (TimestampFuncKind kind,
++												 TimestampTz value);
++extern PGDLLIMPORT timestamp_func_hook_type timestamp_func_hook;
++
+ 
+ /*
+  * Functions for fmgr-callable functions.
+-- 
+2.54.0 (Apple Git-157)
+
