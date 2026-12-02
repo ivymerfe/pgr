@@ -21,6 +21,12 @@ meson setup extension/build
 meson install -C extension/build
 ```
 
+Так можно указать путь к pg_config
+
+```bash
+meson setup extension/build -Dpg_config=/path/to/pg_config
+```
+
 Программа (соберется в ./target/release/pgr)
 
 ```bash

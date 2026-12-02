@@ -20,7 +20,12 @@ sources = files(
   'src/trace.c',
 )
 
-pg_config = find_program('pg_config', required: true)
+pg_config_opt = get_option('pg_config')
+if pg_config_opt != ''
+  pg_config = find_program(fs.expanduser(pg_config_opt), required: true)
+else
+  pg_config = find_program('pg_config', required: true)
+endif
 
 r_inc = run_command(pg_config, '--includedir-server', check: true)
 r_lib = run_command(pg_config, '--pkglibdir', check: true)
