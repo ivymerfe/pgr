@@ -46,9 +46,9 @@ CREATE EXTENSION pgr;
 ## Пример
 
 ```sql
-SELECT pgr.cstart();
+SELECT pgr.capture_start();
 -- нагрузка
-SELECT pgr.cstop();
+SELECT pgr.capture_stop();
 ```
 
 ```bash
@@ -58,36 +58,34 @@ pgr replay captures/1.pr -h 127.0.0.1 -p 5432 -d test -u postgres
 
 ## Функции расширения
 
-- `pgr.cstart() -> id`
+- `pgr.capture_start(reset_stats=false, record_spoof=false) -> id`
 
 Начать запись запросов в {data}/captures/{id}.pr
 
-- `pgr.cstop()`
+reset_stats сбрасывает статистику, record_spoof записывает значения некоторых функций
+
+- `pgr.capture_stop()`
 
 Останавливает запись
 
-- `pgr.timestart() -> id`
+- `pgr.timings_start() -> id`
 
 Начинает запись таймингов в {data}/timings/{id}.pr
 
-- `pgr.timestop()`
+- `pgr.timings_stop()`
 
 Останавливает запись
 
-- `pgr.getstats() -> (commits, rollbacks, failed_commits)`
+- `pgr.stats_get(reset = false) -> (commits, rollbacks, failed_commits)`
 
 Счётчики транзакций: коммиты, откаты, неудавшиеся коммиты
 
-- `pgr.resetstats()`
+- `pgr.session_dump(p_dir text, p_file text) -> int`
 
-Сбрасывает счётчики
-
-- `pgr.sdump(name) -> int`
-
-Сохраняет состояние в {data}/sessions/{name}.pgs:
+Сохраняет состояние в {data}/pgr/sessions/{p_dir}/{p_file}.pgs:
 Возвращает 1 при успехе, 0 при ошибке
 
-- `pgr.srestore(name) -> int`
+- `pgr.session_load(p_dir text, p_file text) -> int`
 
 Восстанавливает сосстояние из файла
 Возвращает 1 при успехе, 0 при ошибке
