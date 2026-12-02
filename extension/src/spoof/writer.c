@@ -71,7 +71,7 @@ static void open_file(void) {
   SpinLockRelease(&w->lock);
 
   char path[MAXPGPATH];
-  snprintf(path, sizeof(path), "%s/pgr/spoof/%s.pss", DataDir, name);
+  snprintf(path, sizeof(path), "%s/pgr/spoofs/%s.pss", DataDir, name);
   FILE* f = fopen(path, "w");
   if (f == NULL) {
     ereport(ERROR, (errmsg("pgr: could not open file %s", path)));

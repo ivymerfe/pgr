@@ -92,7 +92,7 @@ PGDLLEXPORT void spoof_reader_main(Datum main_arg) {
   SpinLockRelease(&r->lock);
 
   char path[MAXPGPATH];
-  snprintf(path, sizeof(path), "%s/pgr/spoof/%s.pss", DataDir, name);
+  snprintf(path, sizeof(path), "%s/pgr/spoofs/%s.pss", DataDir, name);
   ReadFile = fopen(path, "rb");
   if (ReadFile == NULL) {
     ereport(ERROR, (errmsg("pgr: could not open file %s", path)));

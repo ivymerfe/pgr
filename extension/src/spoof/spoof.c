@@ -48,7 +48,7 @@ void spoof_path(const char* name, char* out, size_t n) {
     ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE),
                     errmsg("pgr: invalid spoof file name")));
   }
-  snprintf(out, n, "pgr/spoof/%s.pss", name);
+  snprintf(out, n, "pgr/spoofs/%s.pss", name);
 }
 
 static void encode_rec(char* b, uint8 type, uint32 client, int64 value) {
@@ -158,7 +158,7 @@ static void record_end(void) {
 }
 
 void spoof_capture_begin(void) {
-  uint32 id = reserve_id("spoof", "pss");
+  uint32 id = reserve_id("spoofs", "pss");
   char name[SPOOF_NAME_LEN];
   snprintf(name, sizeof(name), "%u", id);
   record_begin(name, true);
@@ -221,7 +221,7 @@ Datum sql_spoof_record_start(PG_FUNCTION_ARGS) {
   struct stat st;
   spoof_path(name, path, sizeof(path));
   MakePGDirectory("pgr");
-  MakePGDirectory("pgr/spoof");
+  MakePGDirectory("pgr/spoofs");
   if (stat(path, &st) == 0) {
     ereport(ERROR, (errcode(ERRCODE_DUPLICATE_FILE),
                     errmsg("pgr: \"%s\" already exists", path)));
