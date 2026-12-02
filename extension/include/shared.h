@@ -2,6 +2,7 @@
 
 #include "modules/capture.h"
 #include "modules/session.h"
+#include "modules/spoof.h"
 #include "modules/stats.h"
 #include "modules/timing.h"
 #include "modules/trace.h"
@@ -11,6 +12,7 @@ typedef struct {
   TimingShared timing;
   TraceShared trace;
   SessionShared session;
+  SpoofShared spoof;
   StatsShared stats;
 } SharedMemory;
 

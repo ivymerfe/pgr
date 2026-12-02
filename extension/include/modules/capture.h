@@ -49,3 +49,7 @@ void capture_bind(const char* portal,
 void capture_execute(const char* portal, long max_rows);
 void capture_close(int close_type, const char* target);
 void capture_sync(void);
+
+enum { CapSinkNone, CapSinkLive, CapSinkBuffered };
+
+int capture_ts_sink(void);

@@ -26,6 +26,7 @@ pub enum ClientEvent {
     Lsn {
         lsn: u64,
         session_dir: String,
+        spoof_file: String,
     },
     Connect {
         session_file: String,
@@ -70,6 +71,7 @@ pub struct CaptureReader {
     pub lsn: u64,
     pub start_ts: u64,
     pub session_dir: String,
+    pub spoof_file: String,
 }
 
 impl CaptureReader {
@@ -78,17 +80,19 @@ impl CaptureReader {
             buf: open_zstd(file)?,
             lsn: 0,
             start_ts: 0,
-            session_dir: String::new()
+            session_dir: String::new(),
+            spoof_file: String::new()
         };
         match r.read_event()? {
             Some(CaptureMessage {
                 ts,
-                event: ClientEvent::Lsn { lsn, session_dir },
+                event: ClientEvent::Lsn { lsn, session_dir, spoof_file },
                 ..
             }) => {
                 r.lsn = lsn;
                 r.start_ts = ts;
                 r.session_dir = session_dir;
+                r.spoof_file = spoof_file;
                 Ok(r)
             }
             _ => Err(io::Error::new(
@@ -148,6 +152,7 @@ impl CaptureReader {
             MSG_LSN => ClientEvent::Lsn {
                 lsn: self.u64()?,
                 session_dir: self.string()?,
+                spoof_file: self.string()?,
             },
             MSG_CONNECT => ClientEvent::Connect {
                 session_file: self.string()?,

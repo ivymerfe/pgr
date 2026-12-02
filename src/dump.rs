@@ -57,14 +57,20 @@ pub fn dump_capture(mut reader: CaptureReader, output: File) -> anyhow::Result<(
     head(&mut w, base, base, 0, "lsn")?;
     write!(w, ",{}", reader.lsn)?;
     text(&mut w, reader.session_dir.as_bytes())?;
+    text(&mut w, reader.spoof_file.as_bytes())?;
     w.write_all(b"\n")?;
 
     while let Some(m) = reader.read_event()? {
         match m.event {
-            ClientEvent::Lsn { lsn, session_dir } => {
+            ClientEvent::Lsn {
+                lsn,
+                session_dir,
+                spoof_file,
+            } => {
                 head(&mut w, m.ts, base, m.id, "lsn")?;
                 write!(w, ",{}", lsn)?;
                 text(&mut w, session_dir.as_bytes())?;
+                text(&mut w, spoof_file.as_bytes())?;
             }
             ClientEvent::Connect { session_file } => {
                 head(&mut w, m.ts, base, m.id, "connect")?;

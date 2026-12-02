@@ -79,6 +79,16 @@ pub fn replay(config: ReplayConfig, mut reader: CaptureReader) -> anyhow::Result
     spawn_reporter(stats.clone());
 
     let session_dir: Arc<str> = reader.session_dir.as_str().into();
+    let spoof = reader.spoof_file.clone();
+    if !spoof.is_empty() {
+        crate::control::run_sql(
+            &config,
+            &format!(
+                "SELECT pgr.spoof_replay_start('{}')",
+                spoof.replace('\'', "''")
+            ),
+        )?;
+    }
 
     let mut txs = Vec::new();
     let mut handles = Vec::new();
@@ -130,12 +140,21 @@ pub fn replay(config: ReplayConfig, mut reader: CaptureReader) -> anyhow::Result
         }
     }
     router.finish();
-    info!("think={}ms duration={}ms", total_think / 1000, total_dur / 1000);
+    info!(
+        "think={}ms duration={}ms",
+        total_think / 1000,
+        total_dur / 1000
+    );
     info!("Finished reading");
 
     for h in handles {
         if h.join().is_err() {
             error!("worker panicked");
+        }
+    }
+    if !spoof.is_empty() {
+        if let Err(e) = crate::control::run_sql(&config, "SELECT pgr.spoof_replay_stop()") {
+            error!("Failed to stop spoofing: {e}");
         }
     }
     Ok(())

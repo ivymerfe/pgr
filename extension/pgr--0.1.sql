@@ -1,5 +1,6 @@
 CREATE OR REPLACE FUNCTION pgr.capture_start(
-    reset_stats boolean DEFAULT false
+    reset_stats boolean DEFAULT false,
+    record_spoof boolean DEFAULT false
 ) RETURNS int
 AS 'MODULE_PATHNAME', 'sql_capture_start'
 LANGUAGE C PARALLEL SAFE;
@@ -23,6 +24,22 @@ LANGUAGE C STRICT PARALLEL SAFE;
 CREATE OR REPLACE FUNCTION pgr.timings_stop() RETURNS boolean
 AS 'MODULE_PATHNAME', 'sql_timings_stop'
 LANGUAGE C STRICT PARALLEL SAFE;
+
+CREATE OR REPLACE FUNCTION pgr.spoof_record_start(p_name text) RETURNS boolean
+AS 'MODULE_PATHNAME', 'sql_spoof_record_start'
+LANGUAGE C STRICT;
+
+CREATE OR REPLACE FUNCTION pgr.spoof_record_stop() RETURNS boolean
+AS 'MODULE_PATHNAME', 'sql_spoof_record_stop'
+LANGUAGE C STRICT;
+
+CREATE OR REPLACE FUNCTION pgr.spoof_replay_start(p_name text) RETURNS boolean
+AS 'MODULE_PATHNAME', 'sql_spoof_replay_start'
+LANGUAGE C STRICT;
+
+CREATE OR REPLACE FUNCTION pgr.spoof_replay_stop() RETURNS boolean
+AS 'MODULE_PATHNAME', 'sql_spoof_replay_stop'
+LANGUAGE C STRICT;
 
 CREATE OR REPLACE FUNCTION pgr.stats_get(
     reset_stats boolean DEFAULT false,

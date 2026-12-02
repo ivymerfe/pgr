@@ -5,6 +5,7 @@
 #include "fmgr.h"
 #include "lib/stringinfo.h"
 #include "miscadmin.h"
+#include "modules/spoof.h"
 #include "portability/instr_time.h"
 #include "utils/lsyscache.h"
 #include "utils/memutils.h"
@@ -163,6 +164,7 @@ static void txbuf_add(const char* data, size_t len) {
 }
 
 static void txbuf_reset(void) {
+  spoof_pending_reset();
   TxBufOverflow = false;
   if (!TxBufInit) {
     return;
@@ -214,10 +216,15 @@ void capture_cmd_end(void) {
 
 static void capture_lsn(uint64_t lsn) {
   char dir[32];
+  char spoof[SPOOF_NAME_LEN];
   snprintf(dir, sizeof(dir), "%u", capture_id());
+  if (!spoof_writer_name(spoof)) {
+    spoof[0] = '\0';
+  }
   cap_begin(&MsgBuf, MsgTypeLsn);
   cap_u64(&MsgBuf, lsn);
   cap_str(&MsgBuf, dir);
+  cap_str(&MsgBuf, spoof);
   if (!capture_push(MsgBuf.data, MsgBuf.pos)) {
     ereport(WARNING, (errmsg("pgr: capture channel full, failed to send lsn")));
   }
@@ -249,6 +256,7 @@ static void go_live(void) {
       pos += l;
     }
   }
+  spoof_pending_flush();
   txbuf_reset();
   stats_add_statements(LastTxStatementCount);
 }
@@ -346,6 +354,17 @@ static void tx_leave_shared(uint32 gen) {
   SpinLockRelease(&c->xlock);
 }
 
+int capture_ts_sink(void) {
+  if (ClientIsPsql || !capture_running() ||
+      MyCaptureGen != capture_generation()) {
+    return CapSinkNone;
+  }
+  if (CaptureLive) {
+    return CapSinkLive;
+  }
+  return TxOpen ? CapSinkBuffered : CapSinkNone;
+}
+
 bool capture_gate(void) {
   if (MyBackendType != B_BACKEND || ClientIsPsql) {
     return false;
@@ -433,9 +452,13 @@ void capture_exit(void) {
   }
 }
 
-static uint32 capture_start(void) {
+static uint32 capture_start(bool record_spoof) {
   uint32 id = reserve_id("captures", "pr");
   CaptureShared* c = &Shmem->capture;
+
+  if (record_spoof) {
+    spoof_capture_begin();
+  }
 
   SpinLockAcquire(&c->xlock);
   pg_atomic_write_u32(&c->wal_ready, 0);
@@ -456,7 +479,8 @@ static uint32 capture_start(void) {
 }
 
 Datum sql_capture_start(PG_FUNCTION_ARGS) {
-  uint32 id = capture_start();
+  bool record_spoof = !PG_ARGISNULL(1) && PG_GETARG_BOOL(1);
+  uint32 id = capture_start(record_spoof);
   if (!PG_ARGISNULL(0) && PG_GETARG_BOOL(0)) {
     reset_stats();
   }
@@ -468,5 +492,6 @@ Datum sql_capture_stop(__attribute__((unused)) PG_FUNCTION_ARGS) {
     pg_atomic_write_u32(&Shmem->capture.running, 0);
     capture_wakeup();
   }
+  spoof_capture_end();
   PG_RETURN_BOOL(true);
 }

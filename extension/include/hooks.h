@@ -21,3 +21,4 @@ void hook_planner_install(void);
 void hook_executor_install(void);
 void hook_utility_install(void);
 void hook_xact_install(void);
+void hook_timestamp_install(void);

@@ -16,4 +16,5 @@ void setup_hooks(void) {
   hook_executor_install();
   hook_utility_install();
   hook_xact_install();
+  hook_timestamp_install();
 }

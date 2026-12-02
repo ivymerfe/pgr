@@ -32,10 +32,11 @@ def psql(sql):
     return sh("psql", "-X", "-A", "-t", "-d", "postgres", "-c", sql).stdout.rstrip("\n")
 
 
-def start_capture() -> str:
-    id = int(psql("select pgr.capture_start(true)"))
+def start_capture(spoof=False) -> str:
+    spoof_str = "true" if spoof else "false"
+    id = int(psql(f"select pgr.capture_start(true, {spoof_str})"))
     path = f"{EXT_DATA}/captures/{id}.pr"
-    print(f"capture id = {id}, path = {path}")
+    print(f"capture id = {id}, path = {path}, spoof = {spoof}")
     return path
 
 

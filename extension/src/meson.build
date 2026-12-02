@@ -1,6 +1,9 @@
 sources = files(
     'captures/capture.c',
     'captures/writer.c',
+    'spoof/spoof.c',
+    'spoof/reader.c',
+    'spoof/writer.c',
     'client_info.c',
     'helpers.c',
     'hooks.c',
@@ -17,6 +20,7 @@ sources = files(
     'hooks/shmem.c',
     'hooks/simple_query.c',
     'hooks/sync.c',
+    'hooks/timestamp.c',
     'hooks/utility.c',
     'hooks/xact.c',
     'init.c',

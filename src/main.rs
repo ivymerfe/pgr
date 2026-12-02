@@ -21,6 +21,7 @@ use crate::readers::trace::TraceReader;
 mod analyzer;
 mod client;
 mod compare;
+mod control;
 mod dump;
 mod manager;
 mod proto;
