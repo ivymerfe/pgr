@@ -116,7 +116,7 @@ pub fn compare(
                     if code != MSG_LSN {
                         let restore = matches!(
                             &msg.event,
-                            ClientEvent::Connect { session_id } if !session_id.is_empty()
+                            ClientEvent::Connect { session_file } if !session_file.is_empty()
                         );
                         let c = clients.entry(msg.id).or_default();
                         c.cap.push_back((code, msg.ts, false));

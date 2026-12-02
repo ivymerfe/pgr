@@ -15,8 +15,11 @@ static int cmp_u32(const void *a, const void *b) {
 }
 
 uint32 reserve_id(const char *subdir, const char *ext) {
+  char root[MAXPGPATH];
   char dir[MAXPGPATH];
-  snprintf(dir, sizeof(dir), "%s/%s", DataDir, subdir);
+  snprintf(root, sizeof(root), "%s/pgr", DataDir);
+  snprintf(dir, sizeof(dir), "%s/%s", root, subdir);
+  mkdir(root, 0700);
   mkdir(dir, 0700);
 
   for (;;) {

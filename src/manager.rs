@@ -78,11 +78,13 @@ pub fn replay(config: ReplayConfig, mut reader: CaptureReader) -> anyhow::Result
     let stats = Arc::new(ReplayStats::new());
     spawn_reporter(stats.clone());
 
+    let session_dir: Arc<str> = reader.session_dir.as_str().into();
+
     let mut txs = Vec::new();
     let mut handles = Vec::new();
     for _ in 0..config.threads {
         let (tx, rx) = bounded::<CaptureMessage>(QUEUE_CAP);
-        let mut worker = Worker::new(config.clone(), rx, stats.clone())?;
+        let mut worker = Worker::new(config.clone(), rx, stats.clone(), session_dir.clone())?;
         handles.push(std::thread::spawn(move || worker.run()));
         txs.push(tx);
     }

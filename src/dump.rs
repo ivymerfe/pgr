@@ -55,17 +55,20 @@ pub fn dump_capture(mut reader: CaptureReader, output: File) -> anyhow::Result<(
     let base = reader.start_ts;
     w.write_all(b"timestamp,client_id,message,fields\n")?;
     head(&mut w, base, base, 0, "lsn")?;
-    write!(w, ",{}\n", reader.lsn)?;
+    write!(w, ",{}", reader.lsn)?;
+    text(&mut w, reader.session_dir.as_bytes())?;
+    w.write_all(b"\n")?;
 
     while let Some(m) = reader.read_event()? {
         match m.event {
-            ClientEvent::Lsn { lsn } => {
+            ClientEvent::Lsn { lsn, session_dir } => {
                 head(&mut w, m.ts, base, m.id, "lsn")?;
                 write!(w, ",{}", lsn)?;
+                text(&mut w, session_dir.as_bytes())?;
             }
-            ClientEvent::Connect { session_id } => {
+            ClientEvent::Connect { session_file } => {
                 head(&mut w, m.ts, base, m.id, "connect")?;
-                text(&mut w, session_id.as_bytes())?;
+                text(&mut w, session_file.as_bytes())?;
             }
             ClientEvent::Disconnect => {
                 head(&mut w, m.ts, base, m.id, "disconnect")?;

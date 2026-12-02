@@ -5,6 +5,7 @@ import time
 import re
 
 DATA = "./data"
+EXT_DATA = "./data/pgr"
 PGR = "./target/release/pgr"
 
 
@@ -32,33 +33,33 @@ def psql(sql):
 
 
 def start_capture() -> str:
-    id = int(psql("select pgr.cstart(true)"))
-    path = f"{DATA}/captures/{id}.pr"
+    id = int(psql("select pgr.capture_start(true)"))
+    path = f"{EXT_DATA}/captures/{id}.pr"
     print(f"capture id = {id}, path = {path}")
     return path
 
 
 def stop_capture():
     print("stopping capture")
-    psql("select pgr.cstop()")
+    psql("select pgr.capture_stop()")
 
 
 def start_timings() -> str:
-    id = int(psql("select pgr.timestart()"))
-    path = f"{DATA}/timings/{id}.ptm"
+    id = int(psql("select pgr.timings_start()"))
+    path = f"{EXT_DATA}/timings/{id}.ptm"
     print(f"timings id = {id}, path = {path}")
     return path
 
 
 def stop_timings():
     print("stopping timings")
-    psql("select pgr.timestop()")
+    psql("select pgr.timings_stop()")
 
 
 def get_stats(reset=True):
     reset_str = "true" if reset else "false"
     out = psql(
-        f"SELECT statements, commits, rollbacks, failed_commits FROM pgr.getstats({reset_str})"
+        f"SELECT statements, commits, rollbacks, failed_commits FROM pgr.stats_get({reset_str})"
     )
 
     if not out.strip():
@@ -86,12 +87,12 @@ def print_stats(reset=True):
 
 def enable_debug_sessions():
     print("enabling debug sessions")
-    psql("select pgr.sdebug(true);")
+    psql("select pgr.enable_debug_sessions(true);")
 
 
 def disable_debug_sessions():
     print("disabling debug sessions")
-    psql("select pgr.sdebug(false);")
+    psql("select pgr.enable_debug_sessions(false);")
 
 
 def remove_debug_sessions():

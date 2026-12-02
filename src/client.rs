@@ -49,7 +49,8 @@ impl ReplayClient {
         id: ClientId,
         config: Arc<ReplayConfig>,
         stats: Arc<ReplayStats>,
-        session_id: String,
+        session_dir: &str,
+        session_file: String,
         registry: &Registry,
     ) -> io::Result<Self> {
         let mut stream = TcpStream::connect(config.server)?;
@@ -59,8 +60,13 @@ impl ReplayClient {
             Token(id as usize),
             Interest::READABLE | Interest::WRITABLE,
         )?;
-        let restore = (!session_id.is_empty())
-            .then(|| format!("SELECT pgr.srestore('{}')", session_id.replace('\'', "''")));
+        let restore = (!session_file.is_empty()).then(|| {
+            format!(
+                "SELECT pgr.session_load('{}', '{}')",
+                session_dir.replace('\'', "''"),
+                session_file.replace('\'', "''")
+            )
+        });
         let startup = proto::encode_startup(&[
             ("application_name", APPLICATION_NAME.to_string()),
             ("user", config.user.clone()),

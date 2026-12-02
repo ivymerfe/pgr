@@ -1,30 +1,30 @@
-CREATE OR REPLACE FUNCTION pgr.cstart(
+CREATE OR REPLACE FUNCTION pgr.capture_start(
     reset_stats boolean DEFAULT false
 ) RETURNS int
 AS 'MODULE_PATHNAME', 'sql_capture_start'
 LANGUAGE C PARALLEL SAFE;
 
-CREATE OR REPLACE FUNCTION pgr.cstop() RETURNS boolean
+CREATE OR REPLACE FUNCTION pgr.capture_stop() RETURNS boolean
 AS 'MODULE_PATHNAME', 'sql_capture_stop'
 LANGUAGE C STRICT PARALLEL SAFE;
 
-CREATE OR REPLACE FUNCTION pgr.tstart() RETURNS int
+CREATE OR REPLACE FUNCTION pgr.trace_start() RETURNS int
 AS 'MODULE_PATHNAME', 'sql_trace_start'
 LANGUAGE C STRICT PARALLEL SAFE;
 
-CREATE OR REPLACE FUNCTION pgr.tstop() RETURNS boolean
+CREATE OR REPLACE FUNCTION pgr.trace_stop() RETURNS boolean
 AS 'MODULE_PATHNAME', 'sql_trace_stop'
 LANGUAGE C STRICT PARALLEL SAFE;
 
-CREATE OR REPLACE FUNCTION pgr.timestart() RETURNS int
-AS 'MODULE_PATHNAME', 'sql_time_start'
+CREATE OR REPLACE FUNCTION pgr.timings_start() RETURNS int
+AS 'MODULE_PATHNAME', 'sql_timings_start'
 LANGUAGE C STRICT PARALLEL SAFE;
 
-CREATE OR REPLACE FUNCTION pgr.timestop() RETURNS boolean
-AS 'MODULE_PATHNAME', 'sql_time_stop'
+CREATE OR REPLACE FUNCTION pgr.timings_stop() RETURNS boolean
+AS 'MODULE_PATHNAME', 'sql_timings_stop'
 LANGUAGE C STRICT PARALLEL SAFE;
 
-CREATE OR REPLACE FUNCTION pgr.getstats(
+CREATE OR REPLACE FUNCTION pgr.stats_get(
     reset_stats boolean DEFAULT false,
     OUT statements bigint,
     OUT commits bigint,
@@ -34,15 +34,15 @@ CREATE OR REPLACE FUNCTION pgr.getstats(
 AS 'MODULE_PATHNAME', 'sql_get_stats'
 LANGUAGE C PARALLEL SAFE;
 
-CREATE OR REPLACE FUNCTION pgr.sdump(p_name text) RETURNS int
+CREATE OR REPLACE FUNCTION pgr.session_dump(p_dir text, p_file text) RETURNS int
 AS 'MODULE_PATHNAME', 'sql_session_dump'
 LANGUAGE C STRICT;
 
-CREATE OR REPLACE FUNCTION pgr.srestore(p_name text) RETURNS int
+CREATE OR REPLACE FUNCTION pgr.session_load(p_dir text, p_file text) RETURNS int
 AS 'MODULE_PATHNAME', 'sql_session_restore'
 LANGUAGE C STRICT;
 
-CREATE OR REPLACE FUNCTION pgr.sdebug(debug_enabled boolean) RETURNS void
+CREATE OR REPLACE FUNCTION pgr.enable_debug_sessions(debug_enabled boolean) RETURNS void
 AS 'MODULE_PATHNAME', 'sql_session_debug'
 LANGUAGE C STRICT;
 

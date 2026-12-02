@@ -25,9 +25,10 @@ pub struct BindParam {
 pub enum ClientEvent {
     Lsn {
         lsn: u64,
+        session_dir: String,
     },
     Connect {
-        session_id: String,
+        session_file: String,
     },
     Disconnect,
     SimpleQuery {
@@ -68,6 +69,7 @@ pub struct CaptureReader {
     buf: ZReader,
     pub lsn: u64,
     pub start_ts: u64,
+    pub session_dir: String,
 }
 
 impl CaptureReader {
@@ -76,15 +78,17 @@ impl CaptureReader {
             buf: open_zstd(file)?,
             lsn: 0,
             start_ts: 0,
+            session_dir: String::new()
         };
         match r.read_event()? {
             Some(CaptureMessage {
                 ts,
-                event: ClientEvent::Lsn { lsn },
+                event: ClientEvent::Lsn { lsn, session_dir },
                 ..
             }) => {
                 r.lsn = lsn;
                 r.start_ts = ts;
+                r.session_dir = session_dir;
                 Ok(r)
             }
             _ => Err(io::Error::new(
@@ -141,9 +145,12 @@ impl CaptureReader {
         let ts = self.u64()?;
         let duration_us = self.u32()?;
         let event = match t {
-            MSG_LSN => ClientEvent::Lsn { lsn: self.u64()? },
+            MSG_LSN => ClientEvent::Lsn {
+                lsn: self.u64()?,
+                session_dir: self.string()?,
+            },
             MSG_CONNECT => ClientEvent::Connect {
-                session_id: self.string()?,
+                session_file: self.string()?,
             },
             MSG_DISCONNECT => ClientEvent::Disconnect,
             MSG_SIMPLE_QUERY => ClientEvent::SimpleQuery {

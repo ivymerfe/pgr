@@ -6,7 +6,7 @@ from collections import Counter
 
 import zstandard
 
-from tests.base import DATA
+from tests.base import EXT_DATA
 
 GUC_SET, GUC_RESET, PREP_PUT, PREP_DROP = 1, 2, 3, 4
 TBL_BEGIN, TBL_CHUNK, TBL_END, TBL_DROP = 5, 6, 7, 8
@@ -113,8 +113,8 @@ def parse_session(path):
 
 
 def compare_session(sid):
-    d = parse_session(f"{DATA}/sessions/d/{sid}.pgs")
-    r = parse_session(f"{DATA}/sessions/r/{sid}.pgs")
+    d = parse_session(f"{EXT_DATA}/sessions/debug_capture/{sid}.pgs")
+    r = parse_session(f"{EXT_DATA}/sessions/debug_replay/{sid}.pgs")
     print(
         f"session {sid}: orig={d['size']} replay={r['size']} "
         f"ratio={r['size'] / max(d['size'], 1):.2f}"
@@ -166,9 +166,9 @@ def compare_session(sid):
 
 def compare_sessions():
     ids = lambda s: {
-        os.path.basename(f)[:-4] for f in glob.glob(f"{DATA}/sessions/{s}/*.pgs")
+        os.path.basename(f)[:-4] for f in glob.glob(f"{EXT_DATA}/sessions/{s}/*.pgs")
     }
-    d, r = ids("d"), ids("r")
+    d, r = ids("debug_capture"), ids("debug_replay")
     for x in sorted(d - r):
         print(f"session {x}: no replay dump")
     for x in sorted(r - d):

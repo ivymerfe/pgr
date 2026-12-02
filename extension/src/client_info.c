@@ -1,7 +1,8 @@
-#include "pgr.h"
+#include "client_info.h"
 
 int32 MyReplayId = -1;
 bool ClientIsPsql = false;
+uint64 StatementIndex = 0;
 
 void read_client_info(Port* port) {
   ListCell* lc;
@@ -39,6 +40,6 @@ void read_client_info(Port* port) {
   }
 }
 
-bool is_replay_client() {
+bool is_replay_client(void) {
   return MyReplayId != -1;
 }

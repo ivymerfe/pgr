@@ -1,7 +1,9 @@
-#include "pgr.h"
+#include "postgres.h"
 
 #include "fmgr.h"
 #include "miscadmin.h"
+
+#include "hooks.h"
 
 PG_MODULE_MAGIC;
 

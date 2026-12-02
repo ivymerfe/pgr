@@ -5,20 +5,8 @@ project('pgr', 'c',
 
 fs = import('fs')
 
-sources = files(
-  'src/capture.c',
-  'src/channel.c',
-  'src/client_info.c',
-  'src/funcs.c',
-  'src/helpers.c',
-  'src/hooks.c',
-  'src/init.c',
-  'src/ring.c',
-  'src/session.c',
-  'src/shmem.c',
-  'src/timing.c',
-  'src/trace.c',
-)
+headers = include_directories('include')
+subdir('src')
 
 pg_config_opt = get_option('pg_config')
 if pg_config_opt != ''
@@ -54,7 +42,7 @@ cc = meson.get_compiler('c')
 
 shared_module('pgr',
   sources,
-  include_directories: pg_inc,
+  include_directories: [pg_inc, headers],
   dependencies: deps,
   c_args: cc.get_supported_arguments('-Wno-unused-parameter'),
   link_args: link_args,

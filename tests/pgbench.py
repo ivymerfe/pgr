@@ -38,6 +38,8 @@ def compare(a, b):
 
 
 def main():
+    print("Before test lsn: ", psql("SELECT pg_current_wal_insert_lsn();"))
+
     print("starting pgbench")
     bench = subprocess.Popen(
         [
@@ -62,6 +64,7 @@ def main():
     bench.wait()
     stop_capture()
     print_stats()
+    print("After test lsn: ", psql("SELECT pg_current_wal_insert_lsn();"))
 
     before = snapshot()
 
@@ -69,6 +72,8 @@ def main():
     if not lsn:
         print("failed to get lsn")
         return 2
+
+    print(f'Target LSN: {lsn}')
 
     recover(lsn)
 

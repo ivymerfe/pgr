@@ -42,6 +42,7 @@ impl Slot {
 pub struct Worker {
     config: Arc<ReplayConfig>,
     stats: Arc<ReplayStats>,
+    session_dir: Arc<str>,
     rx: Receiver<CaptureMessage>,
     poll: Poll,
     start: Instant,
@@ -57,10 +58,12 @@ impl Worker {
         config: Arc<ReplayConfig>,
         rx: Receiver<CaptureMessage>,
         stats: Arc<ReplayStats>,
+        session_dir: Arc<str>,
     ) -> io::Result<Self> {
         Ok(Self {
             config,
             stats,
+            session_dir,
             rx,
             poll: Poll::new()?,
             start: Instant::now(),
@@ -165,12 +168,13 @@ impl Worker {
     fn execute(&mut self, msg: CaptureMessage) {
         let id = msg.id;
         match msg.event {
-            ClientEvent::Connect { session_id } => {
+            ClientEvent::Connect { session_file } => {
                 let client = ReplayClient::connect(
                     id,
                     self.config.clone(),
                     self.stats.clone(),
-                    session_id,
+                    &self.session_dir,
+                    session_file,
                     self.poll.registry(),
                 );
                 match client {
