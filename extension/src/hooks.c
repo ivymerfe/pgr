@@ -346,7 +346,7 @@ static void pgr_ClientAuthentication_hook(struct Port* port, int status) {
 
 static void pgr_post_parse_analyze_hook(ParseState* pstate,
                                         Query* query,
-                                        const JumbleState* jstate) {
+                                        JumbleState* jstate) {
   if (is_replay_client()) {
     long secs;
     int usecs;
@@ -363,16 +363,14 @@ static void pgr_post_parse_analyze_hook(ParseState* pstate,
 static PlannedStmt* pgr_planner_hook(Query* parse,
                                      const char* query_string,
                                      int cursorOptions,
-                                     ParamListInfo boundParams,
-                                     ExplainState* es) {
+                                     ParamListInfo boundParams) {
   PlannedStmt* result;
 
   trace_begin();
   if (prev_planner) {
-    result = prev_planner(parse, query_string, cursorOptions, boundParams, es);
+    result = prev_planner(parse, query_string, cursorOptions, boundParams);
   } else {
-    result =
-        standard_planner(parse, query_string, cursorOptions, boundParams, es);
+    result = standard_planner(parse, query_string, cursorOptions, boundParams);
   }
   trace_end('P');
   return result;
@@ -382,9 +380,10 @@ static void mark_dirty_targets(PlannedStmt* pstmt) {
   if (!session_active()) {
     return;
   }
-  int i = -1;
-  while ((i = bms_next_member(pstmt->resultRelationRelids, i)) >= 0) {
-    RangeTblEntry* rte = rt_fetch(i, pstmt->rtable);
+  ListCell* lc;
+  foreach (lc, pstmt->resultRelations) {
+    Index rti = lfirst_int(lc);
+    RangeTblEntry* rte = rt_fetch(rti, pstmt->rtable);
     if (rte->rtekind == RTE_RELATION &&
         get_rel_persistence(rte->relid) == RELPERSISTENCE_TEMP) {
       session_mark_dirty(rte->relid);
