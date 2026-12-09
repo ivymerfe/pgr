@@ -52,12 +52,15 @@ def roznica_main(
     )
     time.sleep(random.uniform(cap_delay_min, cap_delay_max))
 
+    pgss_reset()
     capture_path = start_capture()
 
     bench.wait()
 
     stop_capture()
+    orig_pgss = pgss_snapshot()
 
+    pgss_reset()
     timings_path = start_timings()
     print_stats()
 
@@ -71,6 +74,9 @@ def roznica_main(
 
     stop_timings()
     disable_debug_sessions()
+
+    replay_pgss = pgss_snapshot()
+    pgss_compare(orig_pgss, replay_pgss)
 
     compare_timings(capture_path, timings_path)
     compare_sessions()

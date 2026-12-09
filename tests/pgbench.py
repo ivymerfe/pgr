@@ -60,9 +60,12 @@ def main():
     )
     time.sleep(random.uniform(CAPTURE_DELAY_MIN, CAPTURE_DELAY_MAX))
 
+    pgss_reset()
     capture_path = start_capture()
     bench.wait()
     stop_capture()
+    orig_pgss = pgss_snapshot()
+
     print_stats()
     print("After test lsn: ", psql("SELECT pg_current_wal_insert_lsn();"))
 
@@ -77,6 +80,7 @@ def main():
 
     recover(lsn)
 
+    pgss_reset()
     timings_path = start_timings()
     if replay(capture_path) != 0:
         print("replay failed")
@@ -85,6 +89,7 @@ def main():
 
     print_stats()
     stop_timings()
+    pgss_compare(orig_pgss, pgss_snapshot())
     compare_timings(capture_path, timings_path)
 
     after = snapshot()
