@@ -40,6 +40,8 @@ def compare(a, b):
 def main():
     print("Before test lsn: ", psql("SELECT pg_current_wal_insert_lsn();"))
 
+    before_pgss = pgss_snapshot()
+
     print("starting pgbench")
     bench = subprocess.Popen(
         [
@@ -60,7 +62,6 @@ def main():
     )
     time.sleep(random.uniform(CAPTURE_DELAY_MIN, CAPTURE_DELAY_MAX))
 
-    pgss_reset()
     capture_path = start_capture()
     bench.wait()
     stop_capture()
@@ -79,6 +80,14 @@ def main():
     print(f'Target LSN: {lsn}')
 
     recover(lsn)
+
+    recover_pgss = pgss_snapshot()
+    print('before vs recover')
+    pgss_compare(before_pgss, recover_pgss)
+    print('recover vs after ')
+    pgss_compare(recover_pgss, orig_pgss)
+
+    print('__________')
 
     pgss_reset()
     timings_path = start_timings()
