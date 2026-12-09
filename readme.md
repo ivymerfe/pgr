@@ -1,6 +1,14 @@
 # pgr
 
-Захват и воспроизведение нагрузки на postgres
+Захват и воспроизведение нагрузки на PostgreSQL.
+
+## Идея
+
+1. Расширение внутри сервера перехватывает сообщения клиентов (simple query, Parse, Bind, Execute, Close, Sync) вместе с параметрами и временем выполнения и пишет их в сжатый файл захвата.
+2. В момент старта захвата фиксируется LSN журнала WAL. Базу откатывают до него (физическая копия + PITR), и состояние совпадает с началом захвата.
+3. Для клиентов, подключенных до захвата, сохраняется состояние сессии: GUC, подготовленные утверждения, временные таблицы.
+4. Значения `now()` и подобных функций можно записать и подставить при воспроизведении.
+5. Программа `pgr replay` создает по соединению на каждого клиента и повторяет команды с исходными паузами.
 
 ## Содержание
 
@@ -8,11 +16,12 @@
 - [Пример](#пример)
 - [Функции расширения](#функции-расширения)
 - [Функции программы](#функции-программы)
+- [Форматы файлов](#форматы-файлов)
 - [Тесты](#тесты)
 
 ## Сборка и установка
 
-Нужен [meson](https://mesonbuild.com/) и [rust](https://rust-lang.org/tools/install/)
+Нужны [meson](https://mesonbuild.com/), [rust](https://rust-lang.org/tools/install/) и PostgreSQL 18, собранный с патчами из `patches/`:
 
 Расширение
 
@@ -21,7 +30,7 @@ meson setup extension/build
 meson install -C extension/build
 ```
 
-Так можно указать путь к pg_config
+Путь к pg_config можно указать так
 
 ```bash
 meson setup extension/build -Dpg_config=/path/to/pg_config
@@ -33,7 +42,7 @@ meson setup extension/build -Dpg_config=/path/to/pg_config
 cargo build --release
 ```
 
-Прописываем и создаем расширение:
+Прописываем в postgresql.conf (после этого нужен перезапуск) и создаем расширение:
 
 ```
 shared_preload_libraries = 'pgr'
@@ -52,49 +61,59 @@ SELECT pgr.capture_stop();
 ```
 
 ```bash
-pgr lsn captures/1.pr # читает lsn, базу откатываем сами
-pgr replay captures/1.pr -h 127.0.0.1 -p 5432 -d test -u postgres
+pgr lsn {data}/pgr/captures/1.pr   # читает lsn, базу откатываем сами
+pgr replay {data}/pgr/captures/1.pr -h 127.0.0.1 -p 5432 -d test -u postgres
 ```
+
+Файлы создаются в `{data}/pgr/`.
 
 ## Функции расширения
 
 - `pgr.capture_start(reset_stats=false, record_spoof=false) -> id`
 
-Начать запись запросов в {data}/captures/{id}.pr
-
-reset_stats сбрасывает статистику, record_spoof записывает значения некоторых функций
+Начинает запись запросов в `{data}/pgr/captures/{id}.pr`. `reset_stats` сбрасывает счетчики, `record_spoof` записывает значения функций времени в `{data}/pgr/spoofs/{id}.pss`.
 
 - `pgr.capture_stop()`
 
-Останавливает запись
+Останавливает запись.
 
-- `pgr.timings_start() -> id`
+- `pgr.timings_start() -> id` / `pgr.timings_stop()`
 
-Начинает запись таймингов в {data}/timings/{id}.pr
+Запись времени событий клиентов воспроизведения в `{data}/pgr/timings/{id}.ptm` (нужна для `compare`).
 
-- `pgr.timings_stop()`
+- `pgr.trace_start() -> id` / `pgr.trace_stop()`
 
-Останавливает запись
+Запись длительностей этапов (разбор, планирование, запуск, выполнение, коммит) клиентов воспроизведения в `{data}/pgr/traces/{id}.ptr` (нужна для `analyze`).
 
-- `pgr.stats_get(reset = false) -> (commits, rollbacks, failed_commits)`
+- `pgr.spoof_record_start(name)` / `pgr.spoof_record_stop()`
 
-Счётчики транзакций: коммиты, откаты, неудавшиеся коммиты
+Ручная запись значений функций времени в `{data}/pgr/spoofs/{name}.pss`, независимо от захвата.
+
+- `pgr.spoof_replay_start(name)` / `pgr.spoof_replay_stop()`
+
+Включает подстановку записанных значений для клиентов воспроизведения. `pgr replay` вызывает их сам, если захват был сделан с `record_spoof`.
+
+- `pgr.stats_get(reset = false) -> (statements, commits, rollbacks, failed_commits)`
+
+Счетчики по захваченным клиентам или клиентам воспроизведения.
 
 - `pgr.session_dump(p_dir text, p_file text) -> int`
 
-Сохраняет состояние в {data}/pgr/sessions/{p_dir}/{p_file}.pgs:
-Возвращает 1 при успехе, 0 при ошибке
+Сохраняет состояние сессии в `{data}/pgr/sessions/{p_dir}/{p_file}`. Возвращает 1 при успехе, 0 при ошибке.
 
 - `pgr.session_load(p_dir text, p_file text) -> int`
 
-Восстанавливает сосстояние из файла
-Возвращает 1 при успехе, 0 при ошибке
+Восстанавливает состояние сессии из файла. Возвращает 1 при успехе, 0 при ошибке.
+
+- `pgr.enable_debug_sessions(enabled boolean)`
+
+Включает запись состояния сессии при отключении клиента (для проверки корректности воспроизведения).
 
 ## Функции программы
 
 - `replay <capture>`
 
-Собственно воспроизведение
+Воспроизведение.
 
 | Опция           | По умолчанию | Описание                             |
 | --------------- | ------------ | ------------------------------------ |
@@ -107,26 +126,47 @@ reset_stats сбрасывает статистику, record_spoof записы
 | `-l, --latency` | 3            | вычитается из времени ожидания (мс)  |
 | `-t, --threads` | 4            | Число потоков, управляющих клиентами |
 
+Поддерживаются аутентификация trust, password и md5.
+
 - `lsn <capture>`
 
-Читает точку синхронизации WAL
+Читает точку синхронизации WAL.
 
 - `ts <capture>`
 
-Читает время начала захвата
+Читает время начала захвата.
 
-- `dump <capture/session/timings/traces> [-o file.csv]`
+- `compare -c <capture> -t <timings>`
 
-Преобразует бинарный файл от расширения в читаемый вид
+Сравнивает время команд в захвате и при воспроизведении.
+
+- `dump <file> [-o output]`
+
+Преобразует файл расширения (`.pr`, `.ptr`, `.ptm`, `.pgs`) в читаемый вид.
+
+- `analyze -c <capture> -t <trace> [-o folder]` и `view [folder]`
+
+Объединяют захват с трассой этапов и открывают просмотр результатов в браузере (по умолчанию 127.0.0.1:3232).
+
+## Форматы файлов
+
+| Расширение | Содержимое                                      |
+| ---------- | ----------------------------------------------- |
+| `.pr`      | захват запросов (zstd)                          |
+| `.pgs`     | состояние сессии                                |
+| `.pss`     | значения функций времени                        |
+| `.ptm`     | события времени воспроизведения                 |
+| `.ptr`     | длительности этапов выполнения при воспроизведении |
 
 ## Тесты
 
-Перед запуском поменять пути к data и к исполняемым файлам в `tests/base.py`
+Перед запуском поменять пути к data и к исполняемым файлам в `tests/base.py`. Нужен python-пакет `zstandard`.
 
-В `tests/miniroznica.py` указать путь к jar
+Для `tests/roznica.py` указать путь к jar (`tests/bench.jar`).
 
 ```bash
 python3 -m tests.pgbench
+python3 -m tests.pgbench_spoof
 python3 -m tests.roz_1c2s
 python3 -m tests.roz_5c20s
 python3 -m tests.roz_10c6s

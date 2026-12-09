@@ -16,7 +16,7 @@ TABLES = [
 ]
 JAR = "./tests/bench.jar"
 CLASS = "tests.roznica.TempCatalogRoznicaLike"
-USER = "yami"
+USER = "ivy"
 
 
 def roznica_main(
